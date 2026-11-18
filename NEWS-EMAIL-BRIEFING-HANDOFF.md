@@ -74,10 +74,8 @@ would still need a code fix.
 **Windows Scheduled Task:** `"Daily News Email Briefing"`. Runs `run_briefing.ps1` (sets
 `OPENAI_BASE_URL` for the Deloitte-network DNS workaround, then calls the Desktop copy of
 `daily_news_summary.py`). Registered Mon–Fri only (`DaysOfWeek` bitmask `62`), `AllowStartIfOnBatteries`
-on. **Trigger currently shows 11:00 AM local (Eastern) as the real recurring fire time** (checked
-directly via `Get-ScheduledTask`/`NextRunTime`, not just the task's name) — flag this to the user
-if a 12:00 PM send was expected; the registered trigger and the intended time may have drifted
-apart at some point.
+on. Fires daily at **11:00 AM ET** (confirmed with the user 2026-11-18 as the intended time, via
+`Get-ScheduledTask`/`NextRunTime`, not just the task's name).
 
 ## Recipients (as of 2026-11-18)
 
@@ -150,9 +148,6 @@ that duplicates this, but this file is the durable, shareable version.
 
 - **The OpenAI API key is currently broken** (see top of this doc) — nothing else matters until
   this is resolved one way or another.
-- **Scheduled task trigger time should be double-checked against what the user actually wants** —
-  observed real trigger is 11:00 AM ET Mon-Fri; there's reason to believe 12:00 PM ET was the last
-  intended time. Verify with the user before treating either as correct.
 - **No automatic fallback search for `EXCEL_PATH`** — if the scraper team moves the shared folder
   again, this will break again in exactly the same way. Worth adding a fallback path search (e.g.
   checking both Old/New Process subfolders, or a small config file shared between the two tools)
