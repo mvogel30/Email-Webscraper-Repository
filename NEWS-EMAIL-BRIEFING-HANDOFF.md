@@ -1,27 +1,35 @@
-# Daily News Email Briefing — Handoff Notes (2026-11-18)
+# Daily News Email Briefing — Handoff Notes (2026-11-18, updated 2026-11-30)
 
 Plain-English recap for picking this up in a new conversation or handing it to another team.
 Code lives in [`news-email-briefing/`](news-email-briefing/) in this repo — see its
 [`README.md`](news-email-briefing/README.md) for setup. This file covers the operational context,
 history, and current status that isn't obvious from the code alone.
 
-## ⚠️ Current known-broken state (as of 2026-11-18)
+## ⚠️ Current known-broken state (as of 2026-11-30)
 
-**The tool is NOT currently sending briefings.** OpenAI API calls are failing:
+**The tool is NOT currently sending briefings — this is purely an OpenAI API-access problem, not
+a bug in this code.** The code itself is otherwise working correctly (confirmed: reads today's
+rows from the shared workbook fine, builds the prompt fine, the only failure is the API call).
 
-```
-AuthenticationError: Error code: 401 - {'error': {'message': 'You do not have access to the
-project tied to the API key.', 'type': 'invalid_request_error', 'code': 'invalid_project', ...}}
-```
+This has gone through three distinct failure states so far, each one worth knowing about if you're
+picking this up fresh:
+1. `429` organization spend-limit exceeded on the Deloitte-managed OpenAI org (first seen
+   ~2026-11-03), escalated to Deloitte org admins via the user's director, never resolved.
+2. `401 invalid_project` ("You do not have access to the project tied to the API key") — seen
+   2026-11-18, read as the key's access being revoked outright rather than just rate-limited.
+3. **Current, as of 2026-11-30**: `401 invalid_api_key` ("Incorrect API key provided") — the key
+   itself is now being rejected as invalid, not just access-restricted:
+   ```
+   AuthenticationError: Error code: 401 - {'error': {'message': 'Incorrect API key provided:
+   sk-proj-...BdgA. ...', 'type': 'invalid_request_error', 'code': 'invalid_api_key', ...}}
+   ```
+   Whoever picks this up should check with the user whether this is an old (now dead) key still
+   configured, or a new personal key that was entered wrong — either way, **a fresh, valid
+   `OPENAI_API_KEY` is the only thing needed to get this running again**, no code changes.
 
-Background: this followed weeks of a *different* error (`429` / organization spend-limit
-exceeded on the Deloitte-managed OpenAI org, first seen ~2026-11-03) that was escalated to
-Deloitte org admins via the user's director with no resolution. As of today the error changed to
-the `invalid_project` message above — which reads as the key's access being revoked/removed
-outright, not just rate-limited, so this is a **more severe lockdown than before, not a fix**. The
-user is separately pursuing a personal OpenAI API key as a workaround; if/when that lands, just
-set `OPENAI_API_KEY` (and drop `OPENAI_BASE_URL`'s `us.api.openai.com` override, which is a
-Deloitte-key-specific workaround — see below) to the new key's values.
+**A local, no-API-key alternative (Ollama) was tried and rejected on quality grounds** — see
+"Local-model alternative — tried and rejected" below before re-attempting this path; it would
+cost real time to re-litigate without reading that first.
 
 **Before relying on anything below "works," confirm the API key issue is actually resolved** by
 running `python daily_news_summary.py` manually and checking `daily_email.log` for a clean run.
@@ -143,6 +151,32 @@ on. Fires daily at **11:00 AM ET** (confirmed with the user 2026-11-18 as the in
 Start a new conversation with this repo as the working directory — point a new session at this
 file for full context; there's also a persistent Claude memory file for the user's own sessions
 that duplicates this, but this file is the durable, shareable version.
+
+## Local-model alternative — tried and rejected (2026-11-19)
+
+Given the OpenAI access problems above, a local model (Ollama, `qwen2.5:32b`, already installed on
+the user's machine) was tested as a no-API-key replacement. **Technically** this is a clean swap —
+Ollama exposes an OpenAI-compatible endpoint at `http://localhost:11434/v1`, and
+`daily_news_summary.py` already talks to "OpenAI" purely through `OPENAI_BASE_URL`/
+`OPENAI_API_KEY`/`OPENAI_MODEL` env vars, so pointing it at Ollama needs **zero code changes**.
+
+**But the output quality failed outright, twice, on real production-scale data** (83 real articles
+from the shared workbook): the model ignored the required `EXECUTIVE SUMMARY`/`KEY THEMES`
+structure entirely both times and wrote casual, unstructured prose instead (e.g. opening with "It
+seems like you've provided several geopolitical and economic analyses..."). The existing
+deterministic structural check correctly caught this and would route to a private notice rather
+than ever reaching the distribution list — so nothing broken would actually go out — but it means
+this would likely fail on **every single day**, not occasionally, which defeats the purpose.
+Generation also took ~18-20 minutes per run (no dedicated GPU on this laptop, so the 32B model runs
+on CPU) plus another ~3 minutes for the review pass.
+
+If picking this path back up, untried ideas that could plausibly help (none attempted yet):
+putting the formatting instructions in a system message instead of burying them in one giant user
+message with all 83 articles; repeating the critical format instruction again at the very end of
+the prompt (recency bias); splitting generation into smaller, narrower calls (cluster into themes
+first, then write each section separately) instead of one shot over the whole day's content; or
+trying a different local model specifically chosen for instruction-following rather than raw
+knowledge. Each test costs ~20 minutes given this hardware, so budget for that before trying.
 
 ## Small things still open
 
