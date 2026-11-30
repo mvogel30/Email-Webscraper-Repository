@@ -18,11 +18,9 @@ picking this up fresh:
 2. `401 invalid_project` ("You do not have access to the project tied to the API key") — seen
    2026-11-18, read as the key's access being revoked outright rather than just rate-limited.
 3. **Current, as of 2026-11-30**: `401 invalid_api_key` ("Incorrect API key provided") — the key
-   itself is now being rejected as invalid, not just access-restricted:
-   ```
-   AuthenticationError: Error code: 401 - {'error': {'message': 'Incorrect API key provided:
-   sk-proj-...BdgA. ...', 'type': 'invalid_request_error', 'code': 'invalid_api_key', ...}}
-   ```
+   itself is now being rejected as invalid, not just access-restricted (error code
+   `invalid_request_error` / `invalid_api_key`; see `daily_email.log` for the full message — not
+   reproduced here since it echoes back a fragment of the configured key).
    Whoever picks this up should check with the user whether this is an old (now dead) key still
    configured, or a new personal key that was entered wrong — either way, **a fresh, valid
    `OPENAI_API_KEY` is the only thing needed to get this running again**, no code changes.
